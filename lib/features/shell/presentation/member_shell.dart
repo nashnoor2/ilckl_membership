@@ -199,8 +199,10 @@ class _MemberShellState extends State<MemberShell> {
         _ => 'My Profile',
       };
 
-  bool get _isStaffOrAdmin =>
-      (_meProfile?.isStaffOrAdmin ?? false) || (_member?.isAdmin ?? false);
+  bool get _isAdmin =>
+      (_meProfile?.role == 'admin') ||
+      (_meProfile?.isSupabaseAdmin ?? false) ||
+      (_member?.isAdmin ?? false);
 
   @override
   Widget build(BuildContext context) {
@@ -290,10 +292,10 @@ class _MemberShellState extends State<MemberShell> {
           eventsLoading: _eventsLoading,
           tickets: _tickets,
           ticketsLoading: _ticketsLoading,
-          isStaffOrAdmin: _isStaffOrAdmin,
           onRefresh: _loadAll,
           onOpenEvents: () => _navigateToTab(1, eventsSubTab: 0),
           onOpenTickets: () => _navigateToTab(1, eventsSubTab: 1),
+          onOpenCertificates: () => _navigateToTab(1, eventsSubTab: 2),
           onOpenCard: () => _navigateToTab(2),
           onOpenProfile: () => _navigateToTab(3),
           onTicketCreated: _onTicketCreated,
@@ -310,7 +312,6 @@ class _MemberShellState extends State<MemberShell> {
           ticketsFromCache: _ticketsFromCache,
           ticketsWarning: _ticketsWarning,
           ticketsError: _ticketsError,
-          isStaffOrAdmin: _isStaffOrAdmin,
           initialSubTab: _eventsInitialSubTab,
           onSubTabChanged: (sub) => setState(() => _eventsInitialSubTab = sub),
           onRefresh: _loadEventsAndTickets,
@@ -324,9 +325,9 @@ class _MemberShellState extends State<MemberShell> {
         ProfileScreen(
           member: member,
           embedded: true,
-          isStaffOrAdmin: _isStaffOrAdmin,
           onProfileUpdated: _loadMember,
           onOpenTickets: () => _navigateToTab(1, eventsSubTab: 1),
+          onOpenCertificates: () => _navigateToTab(1, eventsSubTab: 2),
           onSignOut: _logout,
         ),
       ],
@@ -344,8 +345,9 @@ class _MemberShellState extends State<MemberShell> {
                   member: member,
                   selectedIndex: _selectedIndex,
                   ticketCount: _tickets.length,
-                  isStaffOrAdmin: _isStaffOrAdmin,
+                  isAdmin: _isAdmin,
                   onSelect: (i) => _navigateToTab(i),
+                  onOpenCertificates: () => _navigateToTab(1, eventsSubTab: 2),
                   onLogout: _logout,
                 ),
                 Expanded(
@@ -368,17 +370,6 @@ class _MemberShellState extends State<MemberShell> {
                                   ),
                             ),
                             const Spacer(),
-                            if (_isStaffOrAdmin)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: OutlinedButton.icon(
-                                  onPressed: () => AppConstants.openExternalUrl(
-                                    AppConstants.webMemberPortalUrl,
-                                  ),
-                                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                                  label: const Text('Staff Portal'),
-                                ),
-                              ),
                             const AccessibilityQuickButton(),
                           ],
                         ),
@@ -473,16 +464,18 @@ class _DesktopSidebar extends StatelessWidget {
   final MemberModel member;
   final int selectedIndex;
   final int ticketCount;
-  final bool isStaffOrAdmin;
+  final bool isAdmin;
   final ValueChanged<int> onSelect;
+  final VoidCallback onOpenCertificates;
   final VoidCallback onLogout;
 
   const _DesktopSidebar({
     required this.member,
     required this.selectedIndex,
     required this.ticketCount,
-    required this.isStaffOrAdmin,
+    required this.isAdmin,
     required this.onSelect,
+    required this.onOpenCertificates,
     required this.onLogout,
   });
 
@@ -575,11 +568,9 @@ class _DesktopSidebar extends StatelessWidget {
               _externalLink(
                 icon: Icons.workspace_premium_outlined,
                 label: 'My Certificates',
-                onTap: () => AppConstants.openExternalUrl(
-                  AppConstants.webMyCertsUrl,
-                ),
+                onTap: onOpenCertificates,
               ),
-              if (isStaffOrAdmin)
+              if (isAdmin)
                 _externalLink(
                   icon: Icons.qr_code_scanner_rounded,
                   label: 'Staff Check-In',

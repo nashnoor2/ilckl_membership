@@ -10,18 +10,18 @@ import '../../../shared/widgets/ilckl_brand_widgets.dart';
 class ProfileScreen extends StatefulWidget {
   final MemberModel member;
   final bool embedded;
-  final bool isStaffOrAdmin;
   final Future<void> Function()? onProfileUpdated;
   final VoidCallback? onOpenTickets;
+  final VoidCallback? onOpenCertificates;
   final VoidCallback? onSignOut;
 
   const ProfileScreen({
     super.key,
     required this.member,
     this.embedded = false,
-    this.isStaffOrAdmin = false,
     this.onProfileUpdated,
     this.onOpenTickets,
+    this.onOpenCertificates,
     this.onSignOut,
   });
 
@@ -381,11 +381,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             color: AppColors.tealDark,
                           ),
                           title: const Text('My Certificates'),
-                          subtitle: const Text('det.ilckl.org.my'),
-                          trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                          onTap: () => AppConstants.openExternalUrl(
-                            AppConstants.webMyCertsUrl,
+                          subtitle: const Text('View issued DET certificates'),
+                          trailing: Icon(
+                            widget.onOpenCertificates != null
+                                ? Icons.chevron_right_rounded
+                                : Icons.open_in_new_rounded,
+                            size: 18,
                           ),
+                          onTap: widget.onOpenCertificates ??
+                              () => AppConstants.openExternalUrl(
+                                    AppConstants.webMyCertsUrl,
+                                  ),
                         ),
                         const Divider(),
                         ListTile(

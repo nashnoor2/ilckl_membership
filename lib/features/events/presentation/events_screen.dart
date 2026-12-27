@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/events_api_service.dart';
@@ -21,7 +22,6 @@ class EventsScreen extends StatefulWidget {
   final bool ticketsFromCache;
   final String? ticketsWarning;
   final String? ticketsError;
-  final bool isStaffOrAdmin;
   final int initialSubTab;
   final ValueChanged<int> onSubTabChanged;
   final Future<void> Function() onRefresh;
@@ -40,7 +40,6 @@ class EventsScreen extends StatefulWidget {
     required this.ticketsFromCache,
     required this.ticketsWarning,
     required this.ticketsError,
-    required this.isStaffOrAdmin,
     required this.initialSubTab,
     required this.onSubTabChanged,
     required this.onRefresh,
@@ -72,6 +71,14 @@ class _EventsScreenState extends State<EventsScreen> {
     }
     return map;
   }
+
+  List<MemberTicket> get _certificateTickets => widget.tickets
+      .where(
+        (t) =>
+            t.certificateNumber != null &&
+            t.certificateNumber!.trim().isNotEmpty,
+      )
+      .toList();
 
   List<IlcklEvent> get _filteredEvents {
     final q = _search.trim().toLowerCase();
@@ -118,23 +125,32 @@ class _EventsScreenState extends State<EventsScreen> {
                       ],
                     );
 
-                    final switcher = SegmentedButton<int>(
-                      segments: [
-                        ButtonSegment(
-                          value: 0,
-                          icon: const Icon(Icons.event_outlined, size: 18),
-                          label: Text('Events (${widget.events.length})'),
-                        ),
-                        ButtonSegment(
-                          value: 1,
-                          icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                          label: Text('My Tickets (${widget.tickets.length})'),
-                        ),
-                      ],
-                      selected: {subTab},
-                      onSelectionChanged: (sel) {
-                        if (sel.isNotEmpty) widget.onSubTabChanged(sel.first);
-                      },
+                    final certCount = _certificateTickets.length;
+                    final switcher = SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SegmentedButton<int>(
+                        segments: [
+                          ButtonSegment(
+                            value: 0,
+                            icon: const Icon(Icons.event_outlined, size: 17),
+                            label: Text('Events (${widget.events.length})'),
+                          ),
+                          ButtonSegment(
+                            value: 1,
+                            icon: const Icon(Icons.confirmation_number_outlined, size: 17),
+                            label: Text('Tickets (${widget.tickets.length})'),
+                          ),
+                          ButtonSegment(
+                            value: 2,
+                            icon: const Icon(Icons.workspace_premium_outlined, size: 17),
+                            label: Text('Certificates ($certCount)'),
+                          ),
+                        ],
+                        selected: {subTab.clamp(0, 2)},
+                        onSelectionChanged: (sel) {
+                          if (sel.isNotEmpty) widget.onSubTabChanged(sel.first);
+                        },
+                      ),
                     );
 
                     if (wide) {
@@ -157,29 +173,14 @@ class _EventsScreenState extends State<EventsScreen> {
                   },
                 ),
 
-                if (widget.isStaffOrAdmin) ...[
-                  const SizedBox(height: 12),
-                  NoticeBanner(
-                    message:
-                        'You have staff/admin access on DET Events. Use the Events Portal to check in participants.',
-                    tone: StatusTone.neutral,
-                    icon: Icons.qr_code_scanner_rounded,
-                    action: OutlinedButton.icon(
-                      onPressed: () => AppConstants.openExternalUrl(
-                        AppConstants.webMemberPortalUrl,
-                      ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                      label: const Text('Open Check-In Portal'),
-                    ),
-                  ),
-                ],
-
                 const SizedBox(height: 20),
 
                 if (subTab == 0)
                   _buildBrowseTab(context)
+                else if (subTab == 1)
+                  _buildTicketsTab(context)
                 else
-                  _buildTicketsTab(context),
+                  _buildCertificatesTab(context),
               ],
             ),
           ),
@@ -478,6 +479,108 @@ class _EventsScreenState extends State<EventsScreen> {
     );
   }
 
+  Widget _buildCertificatesTab(BuildContext context) {
+    final certs = _certificateTickets;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const NoticeBanner(
+          message:
+              'Certificate records sync directly from your DET event attendance. Official PDF download and verification open on det.ilckl.org.my.',
+          tone: StatusTone.info,
+          icon: Icons.workspace_premium_outlined,
+        ),
+        const SizedBox(height: 16),
+
+        if (widget.ticketsLoading)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: AppColors.teal),
+                    SizedBox(height: 14),
+                    Text('Checking issued certificates…'),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else if (widget.ticketsError != null && certs.isEmpty)
+          _EmptyErrorCard(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load certificates',
+            message: widget.ticketsError!,
+            primaryLabel: 'Retry',
+            onPrimary: widget.onRefreshTickets,
+            secondaryLabel: 'Open My Certificates Web',
+            onSecondary: () =>
+                AppConstants.openExternalUrl(AppConstants.webMyCertsUrl),
+          )
+        else if (certs.isEmpty)
+          _EmptyErrorCard(
+            icon: Icons.workspace_premium_outlined,
+            title: 'No certificates issued yet',
+            message:
+                'After attending a DET workshop and checking in with your ticket, your issued certificate number will appear here automatically.',
+            primaryLabel: 'Check Portal',
+            onPrimary: () =>
+                AppConstants.openExternalUrl(AppConstants.webMyCertsUrl),
+            secondaryLabel: 'Refresh',
+            onSecondary: widget.onRefreshTickets,
+          )
+        else
+          LayoutBuilder(
+            builder: (context, c) {
+              final twoCol = c.maxWidth >= 780;
+              if (!twoCol) {
+                return Column(
+                  children: [
+                    for (final ticket in certs) ...[
+                      _CertificateCard(
+                        ticket: ticket,
+                        onOpenTicket: () => _openTicketDetail(context, ticket),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                );
+              }
+              const spacing = 16.0;
+              final width = (c.maxWidth - spacing) / 2;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (final ticket in certs)
+                    SizedBox(
+                      width: width,
+                      child: _CertificateCard(
+                        ticket: ticket,
+                        onOpenTicket: () => _openTicketDetail(context, ticket),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+
+        const SizedBox(height: 20),
+        Center(
+          child: TextButton.icon(
+            onPressed: () =>
+                AppConstants.openExternalUrl(AppConstants.webMyCertsUrl),
+            icon: const Icon(Icons.open_in_new_rounded, size: 17),
+            label: const Text('Open All Certificates on events.ilckl.org.my'),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _filterChip(String value, String label) {
     final selected = _phaseFilter == value;
     return ChoiceChip(
@@ -513,6 +616,156 @@ class _EventsScreenState extends State<EventsScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => TicketDetailScreen(ticket: ticket),
+      ),
+    );
+  }
+}
+
+class _CertificateCard extends StatelessWidget {
+  final MemberTicket ticket;
+  final VoidCallback onOpenTicket;
+
+  const _CertificateCard({
+    required this.ticket,
+    required this.onOpenTicket,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = ticket.hasActiveCertificate;
+    final certNo = ticket.certificateNumber ?? '';
+    final statusRaw = (ticket.certificateStatus ?? 'pending').toUpperCase();
+
+    return Card(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active
+                ? AppColors.gold.withValues(alpha: 0.7)
+                : AppColors.border,
+            width: active ? 1.4 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.goldSoft : AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    color: active ? const Color(0xFF785800) : AppColors.inkMuted,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CERTIFICATE NUMBER',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      SelectableText(
+                        certNo,
+                        style: AppTheme.monoCode(
+                          fontSize: 14.5,
+                          color: AppColors.navyDark,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy certificate number',
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: certNo));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Copied $certNo')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 19),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            StatusBadge(
+              label: active ? 'Active · Verified' : statusRaw,
+              tone: active ? StatusTone.active : StatusTone.error,
+              icon: active
+                  ? Icons.verified_rounded
+                  : Icons.warning_amber_rounded,
+              compact: true,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              ticket.event.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navyDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${DateFormatUtils.formatDisplayDateString(ticket.event.eventDate)} · ${ticket.event.venue}',
+              style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+            ),
+            if (ticket.checkedInAt != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Attended: ${DateFormatUtils.formatMytTimestampString(ticket.checkedInAt)}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.emeraldDark,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            const Divider(),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (active)
+                  FilledButton.icon(
+                    onPressed: () => AppConstants.openExternalUrl(
+                      ticket.certificateVerifyUrl!,
+                    ),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                    label: const Text('View / Download PDF'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: onOpenTicket,
+                  icon: const Icon(Icons.confirmation_number_outlined, size: 17),
+                  label: Text(ticket.ticketCode),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

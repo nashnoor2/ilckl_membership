@@ -1,18 +1,12 @@
 # Release Notes — ILCKL Membership App
 
-## v1.1.0 — Redesigned Portal & DET Events Integration
+## v1.1.1 — In-App Certificates & Cleaner Admin UI
 
-### New Features
-- **DET Events & Tickets Tab**: Browse active Disability Equality Training (DET) and ILCKL events directly from `https://events.ilckl.org.my/api/v1`, with phase badges (`Upcoming`, `Today · Walk-In`, `Concluded`), search, and phase filter chips.
-- **One-Tap Event Registration (Mobile)**: Prefilled registration form using your ILCKL member profile, with optional accessibility needs & dietary requirements, inline validation (`422`), rate-limit cooldown (`429`), capacity check (`409`), and automatic lookup for existing tickets.
-- **Offline QR Tickets & Certificates**: View and cache your `PAR-XXXXXX` event tickets and HMAC-signed `qr_payload` QR codes offline via secure storage, tap to enlarge for scanning, copy ticket codes, view MYT (`Asia/Kuala_Lumpur`) check-in status, and open issued certificates on `det.ilckl.org.my`.
-- **Official ILCKL Redesign**: Refreshed mobile app and responsive desktop web portal around the official ILCKL logo, Navy/Teal/Gold palette, and `PPM-007-14-09062026` branding.
-- **Accessibility Controls**: Built-in persistent **High Contrast Mode** and **Text Size** scaling (`100%` / `115%` / `130%`) accessible from every screen and Profile.
-- **Upgraded Digital Membership Card & PDF**: Redesigned navy/gold digital pass with tap-to-enlarge QR code and matching branded PDF export.
-- **Profile & Auth Polish**: Case-insensitive dropdown handling, synced photo uploads, split-screen web auth shell, and fixed password-recovery navigation.
-
-### Web Portal Note
-- Live on Cloudflare Workers at `https://dashboard.ilckl.org.my` (`ilckl-membership` Worker), with a same-origin `/api/v1/*` proxy to `https://events.ilckl.org.my` so browsing events, viewing tickets, and registering all work directly in the browser.
+### Changes
+- **In-App Certificates Tab**: Added a **Certificates** sub-tab inside **Events & Tickets** (`Events` | `Tickets` | `Certificates`), showing issued certificate numbers with one-tap copy, status badges, event details, MYT attendance date, and direct links to view/download the official PDF on `det.ilckl.org.my`. Wired **My Certificates** from the Sidebar, Dashboard, and Profile straight to this view.
+- **Cleaner Staff / Admin UI**: Removed the redundant inline Staff/Admin banners from Dashboard and Events (and the top-bar `Staff Portal` button). `Staff Check-In` now appears only in the desktop sidebar and only for admin accounts.
+- **Same-Origin Web API Proxy**: Deployed Cloudflare Worker `/api/v1/*` proxy on `https://dashboard.ilckl.org.my` so Events, Tickets, Certificates, and in-app registration work directly in browsers without CORS errors.
+- **Automated Android Releases**: Fixed `.github/workflows/release-apk.yml` to generate `supabase_constants.dart` from repository secrets (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) on CI builds.
 
 ### Assets
-- `ilckl_membership_v1.1.0.apk` / `app-release.apk` (Android release APK built by GitHub Actions)
+- `ilckl_membership_v1.1.1.apk` / `app-release.apk` (Android release APK built by GitHub Actions, version `1.1.1+3`)

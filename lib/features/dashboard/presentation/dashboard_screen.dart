@@ -25,10 +25,10 @@ class DashboardTab extends StatelessWidget {
   final bool eventsLoading;
   final List<MemberTicket> tickets;
   final bool ticketsLoading;
-  final bool isStaffOrAdmin;
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenEvents;
   final VoidCallback onOpenTickets;
+  final VoidCallback onOpenCertificates;
   final VoidCallback onOpenCard;
   final VoidCallback onOpenProfile;
   final ValueChanged<MemberTicket> onTicketCreated;
@@ -41,10 +41,10 @@ class DashboardTab extends StatelessWidget {
     required this.eventsLoading,
     required this.tickets,
     required this.ticketsLoading,
-    required this.isStaffOrAdmin,
     required this.onRefresh,
     required this.onOpenEvents,
     required this.onOpenTickets,
+    required this.onOpenCertificates,
     required this.onOpenCard,
     required this.onOpenProfile,
     required this.onTicketCreated,
@@ -261,23 +261,6 @@ class DashboardTab extends StatelessWidget {
                   },
                 ),
 
-                if (isStaffOrAdmin) ...[
-                  const SizedBox(height: 20),
-                  NoticeBanner(
-                    message:
-                        'Staff / Admin access detected. Open the DET Event Check-In Portal to scan member tickets.',
-                    tone: StatusTone.info,
-                    icon: Icons.qr_code_scanner_rounded,
-                    action: OutlinedButton.icon(
-                      onPressed: () => AppConstants.openExternalUrl(
-                        AppConstants.webMemberPortalUrl,
-                      ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                      label: const Text('Open Staff Portal'),
-                    ),
-                  ),
-                ],
-
                 const SizedBox(height: 22),
 
                 // Member Details card (aligned to exact Supabase schema)
@@ -380,10 +363,9 @@ class DashboardTab extends StatelessWidget {
                   alignment: WrapAlignment.center,
                   children: [
                     TextButton.icon(
-                      onPressed: () =>
-                          AppConstants.openExternalUrl(AppConstants.webMyCertsUrl),
+                      onPressed: onOpenCertificates,
                       icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                      label: const Text('My Certificates (det.ilckl.org.my)'),
+                      label: const Text('My Certificates'),
                     ),
                     TextButton.icon(
                       onPressed: () => AppConstants.openExternalUrl(
