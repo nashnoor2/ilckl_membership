@@ -36,6 +36,18 @@ jobs:
           flutter-version: "3.44.0"
           cache: true
 
+      - name: Generate Supabase constants from secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_ANON_KEY repository secrets." >&2
+            exit 1
+          fi
+          mkdir -p lib/core/constants
+          printf "class SupabaseConstants {\n  static const url = '%s';\n  static const anonKey = '%s';\n}\n" "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > lib/core/constants/supabase_constants.dart
+
       - name: Install dependencies
         run: flutter pub get
 
