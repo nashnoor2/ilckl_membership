@@ -1,323 +1,204 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/date_format_utils.dart';
 import '../../../shared/models/member_model.dart';
+import '../../../shared/widgets/ilckl_brand_widgets.dart';
+import '../../../shared/widgets/pass_card_widgets.dart';
 import '../services/membership_card_service.dart';
 
-class MembershipCardScreen
-    extends StatefulWidget {
+class MembershipCardScreen extends StatefulWidget {
   final MemberModel member;
+  final bool embedded;
 
   const MembershipCardScreen({
     super.key,
     required this.member,
+    this.embedded = false,
   });
 
   @override
-  State<MembershipCardScreen>
-      createState() =>
-          _MembershipCardScreenState();
+  State<MembershipCardScreen> createState() => _MembershipCardScreenState();
 }
 
-class _MembershipCardScreenState
-    extends State<
-        MembershipCardScreen> {
+class _MembershipCardScreenState extends State<MembershipCardScreen> {
   bool generatingPdf = false;
 
   Future<void> generatePdf() async {
     try {
-      setState(() {
-        generatingPdf = true;
-      });
-
-      await MembershipCardService()
-          .printCard(
-        widget.member,
-      );
+      setState(() => generatingPdf = true);
+      await MembershipCardService().printCard(widget.member);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not generate PDF: $e')),
+        );
+      }
     } finally {
       if (mounted) {
-        setState(() {
-          generatingPdf = false;
-        });
+        setState(() => generatingPdf = false);
       }
     }
   }
 
-  Color getStatusColor(
-    String status,
-  ) {
-    switch (
-        status.toLowerCase()) {
-      case 'active':
-        return Colors.green;
+  @override
+  Widget build(BuildContext context) {
+    final member = widget.member;
+    final membershipNo = member.membershipNo ?? 'PENDING APPROVAL';
 
-      case 'pending':
-        return Colors.orange;
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 36),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final wide = c.maxWidth >= 780;
 
-      case 'rejected':
-        return Colors.red;
+              final passWidget = ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: MembershipDigitalCard(
+                  member: member,
+                  showQr: true,
+                ),
+              );
 
-      default:
-        return Colors.grey;
-    }
-  }
+              final infoPanel = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Card credentials',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'Full name',
+                            value: member.displayNameWithTitle,
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'Membership no',
+                            value: membershipNo,
+                            monospace: member.membershipNo != null,
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'IC number',
+                            value: member.icNumber ?? '—',
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'Type',
+                            value: member.membershipType ?? 'Ahli Biasa',
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'OKU category',
+                            value: member.okuCategory ?? '—',
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'Registered',
+                            value: DateFormatUtils.formatDisplayDate(
+                              member.registrationDate,
+                            ),
+                          ),
+                          const Divider(),
+                          KeyValueRow(
+                            label: 'Valid until',
+                            value: DateFormatUtils.formatDisplayDate(
+                              member.expiryDate,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => showQrScanModal(
+                            context,
+                            title: 'Membership QR',
+                            subtitle: member.fullName,
+                            qrData: member.qrData,
+                            codeLabel: membershipNo,
+                            semanticLabel:
+                                'Membership QR code for $membershipNo',
+                          ),
+                          icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                          label: const Text('Enlarge QR'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: generatingPdf ? null : generatePdf,
+                          icon: generatingPdf
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                          label: Text(
+                            generatingPdf ? 'Preparing…' : 'Print / PDF',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const NoticeBanner(
+                    message:
+                        'Present this membership pass for ILCKL member verification. For DET events, use your event ticket QR inside the Events tab.',
+                    tone: StatusTone.info,
+                  ),
+                ],
+              );
 
-  Widget infoRow(
-    String title,
-    String value,
-  ) {
-    return Padding(
-      padding:
-          const EdgeInsets.symmetric(
-        vertical: 6,
-      ),
-      child: Row(
-        children: [
+              if (wide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 5, child: Center(child: passWidget)),
+                    const SizedBox(width: 28),
+                    Expanded(flex: 6, child: infoPanel),
+                  ],
+                );
+              }
 
-          SizedBox(
-            width: 140,
-            child: Text(
-              title,
-              style:
-                  const TextStyle(
-                fontWeight:
-                    FontWeight.w600,
-              ),
-            ),
+              return Column(
+                children: [
+                  passWidget,
+                  const SizedBox(height: 22),
+                  infoPanel,
+                ],
+              );
+            },
           ),
-
-          const Text(': '),
-
-          Expanded(
-            child: Text(
-              value,
-              textAlign:
-                  TextAlign.right,
-            ),
-          ),
-        ],
+        ),
       ),
     );
-  }
 
-  @override
-  Widget build(
-      BuildContext context) {
-    final member =
-        widget.member;
+    if (widget.embedded) return content;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Membership Card',
-        ),
-      ),
-      body: Center(
-        child:
-            SingleChildScrollView(
-          padding:
-              const EdgeInsets.all(
-            20,
-          ),
-          child: Container(
-            constraints:
-                const BoxConstraints(
-              maxWidth: 450,
-            ),
-            child: Card(
-              elevation: 10,
-              child: Padding(
-                padding:
-                    const EdgeInsets.all(
-                  24,
-                ),
-                child: Column(
-                  children: [
-
-                    const Icon(
-                      Icons.badge,
-                      size: 70,
-                      semanticLabel: 'Badge Icon',
-                    ),
-
-                    const SizedBox(
-                      height: 10,
-                    ),
-
-                    const Text(
-                      'ILCKL',
-                      style:
-                          TextStyle(
-                        fontSize:
-                            26,
-                        fontWeight:
-                            FontWeight
-                                .bold,
-                      ),
-                    ),
-
-                    const Text(
-                      'Membership Card',
-                    ),
-
-                    const Divider(),
-
-                    CircleAvatar(
-                      radius: 60,
-                      backgroundImage:
-                          member.profilePhoto !=
-                                      null &&
-                                  member
-                                      .profilePhoto!
-                                      .isNotEmpty
-                              ? NetworkImage(
-                                  member
-                                      .profilePhoto!,
-                                )
-                              : null,
-                      child:
-                          member.profilePhoto ==
-                                      null ||
-                                  member
-                                      .profilePhoto!
-                                      .isEmpty
-                              ? const Icon(
-                                  Icons
-                                      .person,
-                                  size:
-                                      60,
-                                  semanticLabel: 'Default Profile Picture',
-                                )
-                              : null,
-                    ),
-
-                    const SizedBox(
-                      height: 20,
-                    ),
-
-                    Text(
-                      member.fullName,
-                      style:
-                          const TextStyle(
-                        fontSize:
-                            22,
-                        fontWeight:
-                            FontWeight
-                                .bold,
-                      ),
-                    ),
-
-                    const SizedBox(
-                      height: 20,
-                    ),
-
-                    infoRow(
-                      'Membership No',
-                      member.membershipNo ??
-                          'Pending Approval',
-                    ),
-
-                    infoRow(
-                      'IC Number',
-                      member.icNumber ??
-                          '-',
-                    ),
-
-                    infoRow(
-                      'Membership Type',
-                      member.membershipType ??
-                          'Ahli Biasa',
-                    ),
-
-                    infoRow(
-                      'Email',
-                      member.email,
-                    ),
-
-                    const SizedBox(
-                      height: 15,
-                    ),
-
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(
-                        horizontal:
-                            14,
-                        vertical: 8,
-                      ),
-                      decoration:
-                          BoxDecoration(
-                        color:
-                            getStatusColor(
-                          member
-                              .membershipStatus,
-                        ),
-                        borderRadius:
-                            BorderRadius.circular(
-                          20,
-                        ),
-                      ),
-                      child: Text(
-                        member
-                            .membershipStatus,
-                        style:
-                            const TextStyle(
-                          color:
-                              Colors
-                                  .white,
-                          fontWeight:
-                              FontWeight
-                                  .bold,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(
-                      height: 20,
-                    ),
-
-                    QrImageView(
-                      data:
-                          member.qrData,
-                      version:
-                          QrVersions
-                              .auto,
-                      size: 180,
-                    ),
-
-                    const SizedBox(
-                      height: 20,
-                    ),
-
-                    SizedBox(
-                      width:
-                          double.infinity,
-                      child:
-                          ElevatedButton.icon(
-                        onPressed:
-                            generatingPdf
-                                ? null
-                                : generatePdf,
-                        icon:
-                            const Icon(
-                          Icons
-                              .picture_as_pdf,
-                        ),
-                        label:
-                            Text(
-                          generatingPdf
-                              ? 'Generating PDF...'
-                              : 'Download / Print PDF',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(title: const Text('Membership Card')),
+      body: content,
     );
   }
 }

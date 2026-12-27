@@ -1,11 +1,11 @@
 {
-    "name": "ILCKL Membership System",
-    "short_name": "ILCKL Membership",
+    "name": "ILCKL Membership Portal",
+    "short_name": "ILCKL Member",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F2C59",
+    "theme_color": "#0F2C59",
+    "description": "Digital membership card, DET event registration, QR tickets, and verified certificates for ILCKL members (PPM-007-14-09062026).",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

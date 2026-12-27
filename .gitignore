@@ -1,3 +1,7 @@
+# Cloudflare Build Output & Wrangler cache
+.cloudflare/
+.wrangler/
+
 # Miscellaneous
 *.class
 *.log

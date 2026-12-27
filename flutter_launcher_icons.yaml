@@ -1,12 +1,13 @@
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
+  remove_alpha_ios: true
   image_path: "assets/icons/app_icon.png"
   web:
     generate: true
     image_path: "assets/icons/app_icon.png"
-    background_color: "#0175C2"
-    theme_color: "#0175C2"
+    background_color: "#0F2C59"
+    theme_color: "#0F2C59"
   windows:
     generate: true
     image_path: "assets/icons/app_icon.png"
